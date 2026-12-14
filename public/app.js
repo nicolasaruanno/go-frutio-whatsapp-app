@@ -216,8 +216,21 @@ function renderProducts() {
     return 0;
   });
 
-  elements.productGrid.innerHTML = products.map(productCardHtml).join("");
+  elements.productGrid.innerHTML = products.flatMap(cherryCards).map(productCardHtml).join("");
   elements.emptyState.classList.toggle("hidden", products.length > 0);
+}
+
+// Keep original product and variant IDs for pricing, stock and checkout.
+function cherryCards(product) {
+  if (!/\bcerezas?\b/i.test(product.name)) return [product];
+  const lineOf = (name) => /\bexport\w*/i.test(name) ? "Export" : /\bpremium\b/i.test(name) ? "Premium" : "";
+  const groups = new Map();
+  for (const variant of product.variants) {
+    const line = lineOf(variant.name) || lineOf(product.name);
+    if (!groups.has(line)) groups.set(line, []);
+    groups.get(line).push(variant);
+  }
+  return [...groups].map(([line, variants]) => ({ ...product, variants, cherryLine: line }));
 }
 
 function productCardHtml(product) {
@@ -234,9 +247,10 @@ function productCardHtml(product) {
         ${reduction > 0 ? `<span class="discount-badge">-${reduction}%</span>` : ""}
       </div>
       <div class="product-body">
-        <h3>${escapeHtml(product.name)}</h3>
+        ${product.cherryLine ? `<span style="display:inline-block;align-self:flex-start;padding:5px 10px;border-radius:6px;font-size:12px;font-weight:700;letter-spacing:.06em;background:${product.cherryLine === "Export" ? "#183d2b" : "#f5f1e7"};color:${product.cherryLine === "Export" ? "#fff" : "#254b36"}">${escapeHtml(product.cherryLine.toUpperCase())}</span>` : ""}
+        <h3>${escapeHtml(product.cherryLine && !product.name.toLowerCase().includes(product.cherryLine.toLowerCase()) ? product.name + " " + product.cherryLine : product.name)}</h3>
         <p class="product-description">${escapeHtml(product.description || "Consultanos por más detalles.")}</p>
-        <select class="variant-select" aria-label="Elegir variante de ${escapeHtml(product.name)}">
+        <select class="variant-select" aria-label="Elegir presentación de ${escapeHtml(product.name)}${product.cherryLine ? " — " + escapeHtml(product.cherryLine) : ""}">
           ${availableVariants
             .map(
               (variant) => `
@@ -251,7 +265,7 @@ function productCardHtml(product) {
           ${directPrice < firstAvailable.price ? `<span class="original-price">${formatMoney(firstAvailable.price)}</span>` : ""}
         </div>
         <button class="add-button" data-add data-product-id="${escapeHtml(product.id)}">
-          Agregar al pedido
+          ${product.cherryLine ? "Agregar " + escapeHtml(product.cherryLine) : "Agregar al pedido"}
         </button>
       </div>
     </article>`;
